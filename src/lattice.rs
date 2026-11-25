@@ -254,15 +254,13 @@ impl Lattice {
         self.union_find.get_clusters_data()
     }
 
-    /// Returns true if there is a cluster that goes from the top to the bottom of the lattice.
-    pub fn percolation(&self) -> bool {
+    /// Returns Some(cluster_id) if there is a cluster that goes from the top to the bottom of the lattice, or None otherwise.
+    pub fn percolation(&self) -> Option<i32> {
         let top = &self.horizontal_edges[0];
         let bottom = &self.horizontal_edges[self.length - 1];
 
         top.iter()
-            .any(
-                |&cluster|
-                cluster != -1 && bottom.contains(&cluster)
-                )
+            .find(|&&cluster| cluster != -1 && bottom.contains(&cluster))
+            .copied()
     }
 }
