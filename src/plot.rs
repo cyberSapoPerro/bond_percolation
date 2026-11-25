@@ -1,6 +1,18 @@
 use plotters::prelude::*;
 use crate::Lattice;
 
+/// Specifies how open edges should be colored when rendering a lattice.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum EdgeColor {
+    /// Colors each edge according to its coluster label.
+    #[defalut]
+    Cluster,
+    /// Renders all open edges in solid black.
+    Black,
+    /// Renders all open edges in a user-provided RGB color.
+    Custom(RGBColor),
+}
+
 /// Renders a percolation lattice as an SVG image and saves it to the specified path.
 ///
 /// Open edges are drawn and colored according to their cluster labels, while
@@ -11,8 +23,7 @@ use crate::Lattice;
 ///
 /// * `lattice` - The lattice to visualize.
 /// * `output_path` - The file path where the SVG image will be saved.
-/// * `colors` - Optional color override. Pass `Some("black")` to render all edges in black,
-///   or `None` to color by cluster label.
+/// * `color_mode` - Coliring strategy for open edges.
 ///
 /// # Errors
 ///
@@ -20,7 +31,7 @@ use crate::Lattice;
 pub fn graph_lattice(
     lattice: &Lattice,
     output_path: &str,
-    colors: Option<&str>,
+    colors: EdgeColor,
 ) 
     -> Result<(), Box<dyn std::error::Error>>  {
     let length = lattice.length();
@@ -36,8 +47,9 @@ pub fn graph_lattice(
 
     let get_style = |cluster_id: isize| -> ShapeStyle {
         match colors {
-            Some("black") => BLACK.stroke_width(2),
-            _ => Palette99::pick(cluster_id as usize).stroke_width(2),
+            EdgeColor::Cluster => Palette99::pick(cluster_id as usize).stroke_width(2),
+            EdgeColor::Black => BLACK.stroke_width(2),
+            EdgeColor::Custom(rgb) => rgb.stroke_width(2),
         }
     };
 
