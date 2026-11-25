@@ -11,11 +11,17 @@ use crate::Lattice;
 ///
 /// * `lattice` - The lattice to visualize.
 /// * `output_path` - The file path where the SVG image will be saved.
+/// * `colors` - Optional color override. Pass `Some("black")` to render all edges in black,
+///   or `None` to color by cluster label.
 ///
 /// # Errors
 ///
 /// Returns an error if drawing the image or saving the SVG file fails.
-pub fn graph_lattice(lattice: &Lattice, output_path: &str) 
+pub fn graph_lattice(
+    lattice: &Lattice,
+    output_path: &str,
+    colors: Option<&str>,
+) 
     -> Result<(), Box<dyn std::error::Error>>  {
     let length = lattice.length();
     let cell: usize = 20;
@@ -28,19 +34,26 @@ pub fn graph_lattice(lattice: &Lattice, output_path: &str)
 
     let (horizontal_edges, vertical_edges) = lattice.lattice();
 
+    let get_style = |cluster_id: isize| -> ShapeStyle {
+        match colors {
+            Some("black") => BLACK.stroke_width(2),
+            _ => Palette99::pick(cluster_id as usize).stroke_width(2),
+        }
+    };
+
     // Horizontal edges
     for y in 0..length {
         for x in 0..length - 1 {
-            if horizontal_edges[y][x] == -1 {
+            let cluster_id = horizontal_edges[y][x];
+            if cluster_id == -1 {
                 continue;
             }
             let x1 = (margin + x * cell) as i32;
             let y1 = (margin + y * cell) as i32;
             let x2 = x1 + cell as i32;
-            let color = Palette99::pick(horizontal_edges[y][x] as usize).stroke_width(2);
             root.draw(&PathElement::new(
                     vec![(x1, y1), (x2, y1)],
-                    color
+                    get_style(cluster_id),
             ))?;
         }
     }
@@ -48,16 +61,16 @@ pub fn graph_lattice(lattice: &Lattice, output_path: &str)
     // Vertical edges
     for y in 0..length - 1 {
         for x in 0..length {
-            if vertical_edges[y][x] == -1 {
+            let cluster_id = vertical_edges[y][x];
+            if cluster_id == -1 {
                 continue;
             }
             let x1 = (margin + x * cell) as i32;
             let y1 = (margin + y * cell) as i32;
             let y2 = y1 + cell as i32;
-            let color = Palette99::pick(vertical_edges[y][x] as usize).stroke_width(2);
             root.draw(&PathElement::new(
                     vec![(x1, y1), (x1, y2)],
-                    color
+                    get_style(cluster_id),
             ))?;
         }
     }
