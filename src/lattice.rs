@@ -52,7 +52,7 @@ impl UnionFind {
 
     fn union_find_algorithm(
         &mut self,
-        lattice: (&Vec<Vec<i32>>, &Vec<Vec<i32>>),
+        lattice: (&Vec<Vec<isize>>, &Vec<Vec<isize>>),
         length: usize
     ) {
         let (horizontal_edges, vertical_edges) = lattice;
@@ -87,8 +87,8 @@ impl UnionFind {
 /// identify connected clusters.
 pub struct Lattice {
     length: usize,
-    horizontal_edges: Vec<Vec<i32>>,
-    vertical_edges: Vec<Vec<i32>>,
+    horizontal_edges: Vec<Vec<isize>>,
+    vertical_edges: Vec<Vec<isize>>,
     union_find: UnionFind,
 }
 
@@ -135,7 +135,7 @@ impl Lattice {
     /// Closed edges remain represented by `-1`.
     ///
     /// The returned references provide read-only access to the matrices.
-    pub fn lattice(&self) -> (&[Vec<i32>], &[Vec<i32>]) {
+    pub fn lattice(&self) -> (&[Vec<isize>], &[Vec<isize>]) {
         (&self.horizontal_edges, &self.vertical_edges)
     }
 
@@ -202,7 +202,7 @@ impl Lattice {
     fn generate_random_edges(
         length: usize,
         parameter: f64
-    ) -> (Vec<Vec<i32>>, Vec<Vec<i32>>) {
+    ) -> (Vec<Vec<isize>>, Vec<Vec<isize>>) {
         let mut rng = rand::rng();
 
         let mut horizontal_edges = vec![vec![0; length - 1]; length];
@@ -222,7 +222,7 @@ impl Lattice {
     }
 
     fn label_lattice(
-        lattice: (&mut Vec<Vec<i32>>, &mut Vec<Vec<i32>>),
+        lattice: (&mut Vec<Vec<isize>>, &mut Vec<Vec<isize>>),
         length: usize,
         uf: &mut UnionFind,
         ){
@@ -231,7 +231,7 @@ impl Lattice {
             for col in 0..length - 1 {
                 if horizontal_edges[row][col] == 1 {
                     let u = vertex_id(row, col, length);
-                    horizontal_edges[row][col] = uf.find(u) as i32;
+                    horizontal_edges[row][col] = uf.find(u) as isize;
                 }
             }
         }
@@ -239,7 +239,7 @@ impl Lattice {
             for col in 0..length {
                 if vertical_edges[row][col] == 1 {
                     let u = vertex_id(row, col, length);
-                    vertical_edges[row][col] = uf.find(u) as i32;
+                    vertical_edges[row][col] = uf.find(u) as isize;
                 }
             }
         }
@@ -255,7 +255,7 @@ impl Lattice {
     }
 
     /// Returns Some(cluster_id) if there is a cluster that goes from the top to the bottom of the lattice, or None otherwise.
-    pub fn percolation(&self) -> Option<i32> {
+    pub fn percolation(&self) -> Option<isize> {
         let top = &self.horizontal_edges[0];
         let bottom = &self.horizontal_edges[self.length - 1];
 

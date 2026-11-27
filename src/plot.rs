@@ -5,12 +5,19 @@ use crate::Lattice;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum EdgeColor {
     /// Colors each edge according to its coluster label.
-    #[defalut]
+    #[default]
     Cluster,
     /// Renders all open edges in solid black.
     Black,
     /// Renders all open edges in a user-provided RGB color.
     Custom(RGBColor),
+    /// Highlights the percolating cluster and dims or hides non-percolating open edges.
+    Percolating {
+        /// Color used for edges belonging to the percolating cluster.
+        highlight: RGBColor,
+        /// Optional color for non-percolating open edges (`None` omits them).
+        other: Option<RGBColor>,
+    },
 }
 
 /// Renders a percolation lattice as an SVG image and saves it to the specified path.
@@ -43,13 +50,31 @@ pub fn graph_lattice(
         .into_drawing_area();
     root.fill(&WHITE)?;
 
+    let percolating_cluster: Option<isize> = match colors {
+        EdgeColor::Percolating { .. } => lattice.percolation(),
+        _ => None,
+    };
+
     let (horizontal_edges, vertical_edges) = lattice.lattice();
 
-    let get_style = |cluster_id: isize| -> ShapeStyle {
+    let get_style = |cluster_id: isize| -> Option<ShapeStyle> {
+        if cluster_id < 0 {
+            return None;
+        }
+
         match colors {
-            EdgeColor::Cluster => Palette99::pick(cluster_id as usize).stroke_width(2),
-            EdgeColor::Black => BLACK.stroke_width(2),
-            EdgeColor::Custom(rgb) => rgb.stroke_width(2),
+            EdgeColor::Cluster => Some(
+                Palette99::pick(cluster_id as usize).stroke_width(2)
+            ),
+            EdgeColor::Percolating { highlight, other } => {
+                if Some(cluster_id) == percolating_cluster {
+                    Some(highlight.stroke_width(2))
+                } else {
+                    other.map(|c| c.stroke_width(1))
+                }
+            }
+            EdgeColor::Black => Some(BLACK.stroke_width(2)),
+            EdgeColor::Custom(rgb) => Some(rgb.stroke_width(2)),
         }
     };
 
@@ -57,15 +82,13 @@ pub fn graph_lattice(
     for y in 0..length {
         for x in 0..length - 1 {
             let cluster_id = horizontal_edges[y][x];
-            if cluster_id == -1 {
-                continue;
-            }
+            let Some(style) = get_style(cluster_id) else {continue;};
             let x1 = (margin + x * cell) as i32;
             let y1 = (margin + y * cell) as i32;
             let x2 = x1 + cell as i32;
             root.draw(&PathElement::new(
                     vec![(x1, y1), (x2, y1)],
-                    get_style(cluster_id),
+                    style
             ))?;
         }
     }
@@ -74,15 +97,13 @@ pub fn graph_lattice(
     for y in 0..length - 1 {
         for x in 0..length {
             let cluster_id = vertical_edges[y][x];
-            if cluster_id == -1 {
-                continue;
-            }
+            let Some(style) = get_style(cluster_id) else {continue;};
             let x1 = (margin + x * cell) as i32;
             let y1 = (margin + y * cell) as i32;
             let y2 = y1 + cell as i32;
             root.draw(&PathElement::new(
                     vec![(x1, y1), (x1, y2)],
-                    get_style(cluster_id),
+                    style
             ))?;
         }
     }
