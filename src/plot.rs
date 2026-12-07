@@ -4,13 +4,11 @@ use crate::Lattice;
 /// Specifies how open edges should be colored when rendering a lattice.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum EdgeColor {
-    /// Colors each edge according to its coluster label.
+    /// Colors each edge according to its cluster label.
     #[default]
     Cluster,
     /// Renders all open edges in solid black.
     Black,
-    /// Renders all open edges in a user-provided RGB color.
-    Custom(RGBColor),
     /// Highlights the percolating cluster and dims or hides non-percolating open edges.
     Percolating {
         /// Color used for edges belonging to the percolating cluster.
@@ -18,6 +16,8 @@ pub enum EdgeColor {
         /// Optional color for non-percolating open edges (`None` omits them).
         other: Option<RGBColor>,
     },
+    /// Renders all open edges in a user-provided RGB color.
+    Custom(RGBColor),
 }
 
 /// Renders a percolation lattice as an SVG image and saves it to the specified path.
