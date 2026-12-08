@@ -129,3 +129,33 @@ fn test_percolation_when_all_edges_are_open() {
 
     assert!(lattice.percolation().is_some());
 }
+
+#[test]
+fn test_origin_reaches_boundary_when_all_edges_are_open() {
+    let lattice = Lattice::new(5, 1.0).unwrap();
+
+    assert!(lattice.origin_reaches_boundary(1).unwrap());
+    assert!(lattice.origin_reaches_boundary(2).unwrap());
+}
+
+#[test]
+fn test_origin_does_not_reach_boundary_when_all_edges_are_closed() {
+    let lattice = Lattice::new(5, 0.0).unwrap();
+
+    assert!(!lattice.origin_reaches_boundary(1).unwrap());
+    assert!(!lattice.origin_reaches_boundary(2).unwrap());
+}
+
+#[test]
+fn test_origin_reach_boundary_rejects_radius_outside_lattice() {
+    let lattice = Lattice::new(5, 0.5).unwrap();
+
+    assert!(matches!(
+        lattice.origin_reaches_boundary(0),
+        Err(LatticeError::RadiusOutOfBounds)
+    ));
+    assert!(matches!(
+        lattice.origin_reaches_boundary(3),
+        Err(LatticeError::RadiusOutOfBounds)
+    ));
+}

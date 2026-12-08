@@ -1,4 +1,5 @@
 use rand::RngExt;
+use std::collections::VecDeque;
 
 fn vertex_id(row: usize, col: usize, length: usize) -> usize {
     row * length + col
@@ -99,6 +100,8 @@ pub enum LatticeError {
     ShortLengthSize,
     /// The percolation parameter must be within the interval `[0, 1]`.
     ParameterOutOfBounds,
+    /// The radius must fit a non-empty square centered in the lattice.
+    RadiusOutOfBounds,
 }
 
 impl std::fmt::Display for LatticeError {
@@ -109,6 +112,9 @@ impl std::fmt::Display for LatticeError {
             }
             Self::ParameterOutOfBounds => {
                 write!(f, "The parameter should be between 0 and 1")
+            }
+            Self::RadiusOutOfBounds => {
+                write!(f, "The radius must define a square inside the lattice")
             }
         }
     }
@@ -262,5 +268,78 @@ impl Lattice {
         top.iter()
             .find(|&&cluster| cluster != -1 && bottom.contains(&cluster))
             .copied()
+    }
+
+    /// Checks whether the open cluster of the central vertex reaches the
+    /// boundary of the square of the given radius.
+    ///
+    /// The square `B_radius` contains vertices whose row and column differ
+    /// from the central vertex by at most `radius`. Only paths contained
+    /// within this square are considered. For even lattice lengths, the
+    /// central vertex is at `(length / 2, length / 2)`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`LatticeError::RadiusOutOfBounds`] if `radius` is zero or
+    /// the square does not fit inside the lattice.
+    pub fn origin_reaches_boundary(&self, radius: usize) -> Result<bool, LatticeError> {
+        let max_radius = (self.length - 1) / 2;
+        if radius == 0 || radius > max_radius {
+            return Err(LatticeError::RadiusOutOfBounds);
+        }
+
+        let center = self.length / 2;
+        let min_row = center - radius;
+        let max_row = center + radius;
+        let min_col = center - radius;
+        let max_col = center + radius;
+        let mut visited = vec![false; self.length * self.length];
+        let mut queue = VecDeque::new();
+        let origin = vertex_id(center, center, self.length);
+        visited[origin] = true;
+        queue.push_back(origin);
+
+        while let Some(vertex) = queue.pop_front() {
+            let row = vertex / self.length;
+            let col = vertex % self.length;
+
+            if row == min_row || row == max_row || col == min_col || col == max_col {
+                return Ok(true);
+            }
+
+            let mut visit_neighbor = |neighbor: usize, edge_is_open: bool| {
+                if edge_is_open && !visited[neighbor] {
+                    visited[neighbor] = true;
+                    queue.push_back(neighbor);
+                }
+            };
+
+            if col > min_col {
+                visit_neighbor(
+                    vertex_id(row, col - 1, self.length),
+                    self.horizontal_edges[row][col - 1] != -1,
+                );
+            }
+            if col < max_col {
+                visit_neighbor(
+                    vertex_id(row, col + 1, self.length),
+                    self.horizontal_edges[row][col] != -1,
+                );
+            }
+            if row > min_row {
+                visit_neighbor(
+                    vertex_id(row - 1, col, self.length),
+                    self.vertical_edges[row - 1][col] != -1,
+                );
+            }
+            if row < max_row {
+                visit_neighbor(
+                    vertex_id(row + 1, col, self.length),
+                    self.vertical_edges[row][col] != -1,
+                );
+            }
+        }
+
+        Ok(false)
     }
 }
