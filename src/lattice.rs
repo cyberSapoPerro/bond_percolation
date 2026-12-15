@@ -25,6 +25,13 @@ impl UnionFind {
         self.parent[x]
     }
 
+    fn root(&self, mut x: usize) -> usize {
+        while self.parent[x] != x {
+            x = self.parent[x];
+        }
+        x
+    }
+
     fn union(&mut self, a: usize, b: usize) {
         let mut root_a = self.find(a);
         let mut root_b = self.find(b);
@@ -260,14 +267,29 @@ impl Lattice {
         self.union_find.get_clusters_data()
     }
 
-    /// Returns Some(cluster_id) if there is a cluster that goes from the top to the bottom of the lattice, or None otherwise.
+    /// Returns the cluster containing the central vertex if it spans both
+    /// pairs of opposite boundaries, or `None` otherwise.
     pub fn percolation(&self) -> Option<isize> {
-        let top = &self.horizontal_edges[0];
-        let bottom = &self.horizontal_edges[self.length - 1];
+        let center = self.length / 2;
+        let origin = vertex_id(center, center, self.length);
+        let cluster = self.union_find.root(origin);
 
-        top.iter()
-            .find(|&&cluster| cluster != -1 && bottom.contains(&cluster))
-            .copied()
+        let spans_top_bottom = (0..self.length).any(|col| {
+            self.union_find.root(vertex_id(0, col, self.length)) == cluster
+                && self
+                    .union_find
+                    .root(vertex_id(self.length - 1, col, self.length))
+                    == cluster
+        });
+        let spans_left_right = (0..self.length).any(|row| {
+            self.union_find.root(vertex_id(row, 0, self.length)) == cluster
+                && self
+                    .union_find
+                    .root(vertex_id(row, self.length - 1, self.length))
+                    == cluster
+        });
+
+        (spans_top_bottom && spans_left_right).then_some(cluster as isize)
     }
 
     /// Checks whether the open cluster of the central vertex reaches the
@@ -341,5 +363,77 @@ impl Lattice {
         }
 
         Ok(false)
+    }
+}
+
+#[cfg(test)]
+mod percolation_tests {
+    use super::{Lattice, UnionFind};
+
+    fn lattice_with_open_edges(
+        length: usize,
+        horizontal: &[(usize, usize)],
+        vertical: &[(usize, usize)],
+    ) -> Lattice {
+        let mut horizontal_edges = vec![vec![-1; length - 1]; length];
+        let mut vertical_edges = vec![vec![-1; length]; length - 1];
+
+        for &(row, col) in horizontal {
+            horizontal_edges[row][col] = 1;
+        }
+        for &(row, col) in vertical {
+            vertical_edges[row][col] = 1;
+        }
+
+        let mut union_find = UnionFind::new(length * length);
+        union_find.union_find_algorithm((&horizontal_edges, &vertical_edges), length);
+        Lattice::label_lattice(
+            (&mut horizontal_edges, &mut vertical_edges),
+            length,
+            &mut union_find,
+        );
+
+        Lattice {
+            length,
+            horizontal_edges,
+            vertical_edges,
+            union_find,
+        }
+    }
+
+    #[test]
+    fn percolation_requires_the_origin_cluster_to_span_both_directions() {
+        let length = 5;
+        let horizontal = (0..length - 1).map(|col| (2, col)).collect::<Vec<_>>();
+        let vertical = (0..length - 1).map(|row| (row, 2)).collect::<Vec<_>>();
+        let lattice = lattice_with_open_edges(length, &horizontal, &vertical);
+
+        assert!(lattice.percolation().is_some());
+    }
+
+    #[test]
+    fn percolation_rejects_a_cluster_that_spans_only_top_to_bottom() {
+        let vertical = (0..4).map(|row| (row, 2)).collect::<Vec<_>>();
+        let lattice = lattice_with_open_edges(5, &[], &vertical);
+
+        assert_eq!(lattice.percolation(), None);
+    }
+
+    #[test]
+    fn percolation_rejects_a_spanning_cluster_that_excludes_the_origin() {
+        let length = 5;
+        let mut horizontal = Vec::new();
+        let mut vertical = Vec::new();
+        for col in 0..length - 1 {
+            horizontal.push((0, col));
+            horizontal.push((length - 1, col));
+        }
+        for row in 0..length - 1 {
+            vertical.push((row, 0));
+            vertical.push((row, length - 1));
+        }
+        let lattice = lattice_with_open_edges(length, &horizontal, &vertical);
+
+        assert_eq!(lattice.percolation(), None);
     }
 }

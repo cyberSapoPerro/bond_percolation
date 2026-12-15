@@ -120,7 +120,7 @@ fn test_single_cluster_when_all_edges_are_open() {
 fn test_no_percolation_when_all_edges_are_closed() {
     let lattice = Lattice::new(5, 0.0).unwrap();
 
-    assert!(!lattice.percolation().is_none());
+    assert!(lattice.percolation().is_none());
 }
 
 #[test]
